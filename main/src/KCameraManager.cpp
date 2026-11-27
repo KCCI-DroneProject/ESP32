@@ -18,6 +18,7 @@ esp_err_t KCameraManager::initialize(const camera_config_t &config)
 {
     if (isInitialized || esp_camera_sensor_get() != nullptr)
     {
+        ESP_LOGE(TAG, "failed to get esp camera sensor. Or camera is running already\n");
         return ESP_ERR_INVALID_STATE;
     }
     esp_err_t err = validateConfig(config);
@@ -38,8 +39,8 @@ esp_err_t KCameraManager::initialize(const camera_config_t &config)
 
     this->config = config;
     isInitialized = true;
-    currentFrame = nullptr;
     nextFrameId = 0;
+    currentFrame = nullptr;
     return ESP_OK;
 }
 
@@ -141,8 +142,8 @@ esp_err_t KCameraManager::validateFrame(const camera_fb_t &frame) const
     return hasSOI && hasEOI ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
 }
 
-KCameraManager::FrameMetadata KCameraManager::createMetadata(const camera_fb_t &frame, std::uint32_t frameId,
-                                                             std::int64_t acquiredAtUs) const
+FrameMetadata KCameraManager::createMetadata(const camera_fb_t &frame, std::uint32_t frameId,
+                                             std::int64_t acquiredAtUs) const
 {
     FrameMetadata metadata{};
     metadata.frameId = frameId;

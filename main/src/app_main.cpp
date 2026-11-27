@@ -1,4 +1,12 @@
-/* ESP-IDF가 호출하는 C++ 진입점입니다. 초기화 및 태스크 생성 코드를 작성할 위치입니다. */
+#include "KCameraTask.h"
+
+#include "esp_camera.h"
+#include "esp_err.h"
+using namespace KDrone;
+
 extern "C" void app_main(void)
 {
+
+    // app_main() 반환 후에도 객체가 유지되어야 한다.
+    KCameraTask::start();
 }

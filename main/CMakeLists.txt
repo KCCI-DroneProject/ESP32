@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "src/app_main.cpp"
         "src/KCameraManager.cpp"
+        "src/KCameraTask.cpp"
     INCLUDE_DIRS
         "include"
 )
