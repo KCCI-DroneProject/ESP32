@@ -87,3 +87,33 @@ VS Code에서만 헤더 오류가 남으면 빌드 완료 후 `C/C++: Reset Inte
 네트워크 송신 모듈은 송신 단계에서 같은 규칙으로 추가합니다.
 `build/`, `managed_components/`, `sdkconfig`는 로컬 생성 파일로 Git에서 제외하며,
 생성되는 `dependencies.lock`은 저장소에 포함합니다.
+
+## ESP32-CAM MB에서 UART GDB Stub 디버깅
+
+MB는 USB-UART 변환 보드이므로 이 구성에서는 OpenOCD를 실행하지 않습니다.
+`sdkconfig.defaults`에서 런타임 GDB Stub을 활성화하며, 현재 로컬 `sdkconfig`에도
+동일한 설정을 적용했습니다. 변경한 펌웨어를 Build → UART Flash한 뒤 사용합니다.
+
+1. ESP-IDF Serial Monitor 및 같은 포트를 사용하는 터미널을 닫습니다.
+2. VS Code 실행 및 디버그 목록에서 `ESP32-CAM: UART GDB Stub (MB)`를 선택합니다.
+3. 보드가 정상 부팅한 상태에서 F5를 누릅니다. `idf.port`의 UART에 115200 baud로
+   연결하며 Ctrl+C 신호로 실행을 중단합니다. ELF와 보드의 펌웨어는 같은 빌드여야 합니다.
+4. 변수, 호출 스택, 태스크를 확인하고 필요에 따라 중단점·단계 실행을 사용합니다.
+   재개 후 UART 로그는 디버거와 섞일 수 있으므로 로그 관찰은 별도 Monitor 세션을 사용합니다.
+5. 디버깅 종료 후 보드가 멈춰 있으면 RESET을 눌러 일반 실행으로 복귀합니다.
+
+`launch.json`의 `sessionID`는 설치된 ESP-IDF 확장 2.3.0이 자체 GDB Stub 세션에
+사용하는 식별자입니다. 이 값으로 확장이 JTAG용 `target remote :3333` 및
+`monitor reset halt` 명령을 자동 삽입하는 것을 방지합니다. 확장 업데이트 후
+직접 연결이 동작하지 않으면 다음 공식 IDF Monitor 절차로 사용할 수 있습니다.
+
+ESP-IDF 터미널에서 `idf.py -p /dev/tty.usbserial-140 monitor`를 실행하고,
+부팅 완료 후 Ctrl+C를 누르면 터미널 GDB가 실행됩니다. `bt`, `info locals`,
+`info threads`로 상태를 조회하고 `continue`로 실행을 재개합니다.
+Monitor 종료 키는 Ctrl+]입니다. 포트가 바뀌면 `idf.port`와 Monitor 포트도 변경합니다.
+
+런타임 Stub은 UART0 입력을 사용하며, ESP32의 제한된 중단점 자원을 공유합니다.
+패닉 후 진입한 GDB Stub은 정상 실행 중 진입한 런타임 Stub보다 기능이 제한됩니다.
+이 설정은 개발용이며, UART 입력을 애플리케이션 명령 수신에 사용할 때는 다시 검토합니다.
+
+[ESP-IDF 런타임 GDB Stub 안내](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/api-guides/tools/idf-monitor.html)

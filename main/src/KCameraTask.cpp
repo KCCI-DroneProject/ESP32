@@ -17,28 +17,28 @@ camera_config_t createCameraConfig()
 {
     camera_config_t config{};
 
-    config.pin_pwdn = 32;
-    config.pin_reset = -1;
+    config.pin_pwdn = 9;
+    config.pin_reset = 11;
+    config.pin_xclk = 8;
 
-    config.pin_xclk = 0;
-    config.pin_sccb_sda = 26;
-    config.pin_sccb_scl = 27;
+    // 카메라 드라이버가 이 핀으로 I2C를 초기화합니다.
+    config.pin_sccb_sda = 13;
+    config.pin_sccb_scl = 3;
 
-    config.pin_d0 = 5;
-    config.pin_d1 = 18;
-    config.pin_d2 = 19;
-    config.pin_d3 = 21;
-    config.pin_d4 = 36;
-    config.pin_d5 = 39;
-    config.pin_d6 = 34;
-    config.pin_d7 = 35;
+    config.pin_d0 = 7;
+    config.pin_d1 = 5;
+    config.pin_d2 = 4;
+    config.pin_d3 = 6;
+    config.pin_d4 = 15;
+    config.pin_d5 = 17;
+    config.pin_d6 = 18;
+    config.pin_d7 = 12;
 
-    config.pin_vsync = 25;
-    config.pin_href = 23;
-    config.pin_pclk = 22;
+    config.pin_vsync = 10;
+    config.pin_href = 40;
+    config.pin_pclk = 16;
 
-    config.xclk_freq_hz = 20000000;
-
+    config.xclk_freq_hz = 15000000;
     config.ledc_timer = LEDC_TIMER_0;
     config.ledc_channel = LEDC_CHANNEL_0;
 
@@ -46,12 +46,9 @@ camera_config_t createCameraConfig()
     config.frame_size = FRAMESIZE_QVGA;
     config.jpeg_quality = 12;
 
-    // 초기 확인은 PSRAM에 의존하지 않는 단일 버퍼 사용.
     config.fb_count = 1;
-    config.fb_location = CAMERA_FB_IN_DRAM;
+    config.fb_location = CAMERA_FB_IN_PSRAM;
     config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
-
-    config.jpeg_buffer_size = 0;
 
     return config;
 }
@@ -69,9 +66,9 @@ esp_err_t KCameraTask::start()
     task.isStarted.store(true);
     task.isRunning.store(false);
     task.isStopRequested.store(false);
-    const camera_config_t config = createCameraConfig();
 
-    const BaseType_t result = xTaskCreate(taskEntry, "camera task", kStackBytes, (void *)&config, kPriority, nullptr);
+    const BaseType_t result =
+        xTaskCreate(taskEntry, "camera task", kStackBytes, &task.cameraConfig, kPriority, nullptr);
     if (result != pdPASS)
     {
         ESP_LOGE(kCameraTaskTag, "failed to create camera task\n");
@@ -105,9 +102,9 @@ void KCameraTask::run()
 {
     KCameraManager &manager = KCameraManager::getInstance();
     esp_err_t result;
-    if (!manager.checkIsInitialized() && (result = manager.initialize(this->cameraConfig) != ESP_OK))
+    if (!manager.checkIsInitialized() && ((result = manager.initialize(this->cameraConfig)) != ESP_OK))
     {
-        ESP_LOGE(kCameraTaskTag, "failed to initialize camera manager");
+        ESP_LOGE(kCameraTaskTag, "failed to initialize camera manager: %s", esp_err_to_name(result));
         return;
     }
     ESP_LOGI(kCameraTaskTag, "started gather frame\n");
