@@ -4,6 +4,7 @@ idf_component_register(
         "src/KCameraManager.cpp"
         "src/KCameraTask.cpp"
         "src/KNetworkTask.cpp"
+        "src/KNetworkManager.cpp"
     INCLUDE_DIRS
         "include"
 )

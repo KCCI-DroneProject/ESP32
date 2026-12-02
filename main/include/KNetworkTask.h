@@ -5,57 +5,27 @@
 
 #include "esp_err.h"
 #include "esp_event.h"
-#include "esp_netif.h"
-#include "esp_wifi.h"
-
-#include "esp_wifi_types_generic.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/event_groups.h"
-
-struct Frame;
 
 namespace KDrone
 {
-const char KNetworkTaskTAG[] = "KNetworkTask";
 class KNetworkTask final
 {
   public:
-    explicit KNetworkTask() = default;
-    ~KNetworkTask() noexcept;
-    KNetworkTask(const KNetworkTask &) = delete;
-    KNetworkTask(KNetworkTask &&) = delete;
-    KNetworkTask &operator=(KNetworkTask &) = delete;
-    KNetworkTask &operator=(KNetworkTask &&) = delete;
-    static KNetworkTask &getInstance() noexcept
-    {
-        static KNetworkTask networkTask;
-        return networkTask;
-    }
+    // ESP_OK는 Task 생성 성공을 의미하며 Wi-Fi 연결 완료는 비동기입니다.
     static esp_err_t start();
-    bool isWIFIConnected() const noexcept;
+    // 실행 중인 Task에 종료를 요청합니다. 자원 정리는 Task에서 수행합니다.
+    static void end() noexcept;
 
   private:
-    void end() noexcept;
-    esp_err_t setInitWIFIConfig() noexcept;
-    esp_err_t setWIFIConfig(const char[], const char[]) noexcept;
-    esp_err_t initWIFI() noexcept;
-    esp_err_t deinitWIFI() noexcept;
-    esp_err_t connectWIFI() noexcept;
-    esp_err_t disconnectWIFI() noexcept;
+    KNetworkTask() = delete;
+
+    static void networkTaskFun(void *arg);
     static void wifiEvnetHandler(void *arg, esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;
 
-  private:
-    wifi_init_config_t InitWIFIConfig{};
-    wifi_config_t wifiConfig{};
-    esp_netif_t *wifiNetif{nullptr};
-    esp_event_handler_instance_t wifiConnectedEventHandler{nullptr};
-    esp_event_handler_instance_t wifiDisconnectedEventHandler{nullptr};
-    std::atomic<bool> wifiInitialized{false};
-    std::atomic<bool> wifiStarted{false};
-
-    // AP 연결 여부이며, IP 주소 획득 여부는 포함하지 않습니다.
-    std::atomic<bool> wifiConnected{false};
-    // 의도적인 해제 요청 후, 해제 이벤트 처리가 끝날 때까지 true입니다.
-    std::atomic<bool> wifiDisconnectRequested{false};
+    static constexpr std::uint32_t kStackBytes = 4096;
+    static constexpr UBaseType_t kPriority = 5;
+    static std::atomic<bool> isStarted;
+    static std::atomic<bool> isStopRequested;
 };
 } // namespace KDrone
