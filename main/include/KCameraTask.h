@@ -1,11 +1,6 @@
 #pragma once
-/* 카메라 태스크의 외부 인터페이스를 정의할 위치입니다. */
-#include "esp_camera.h"
-#include "freertos/FreeRTOS.h"
+#include "KFrameQueues.h"
 #include <atomic>
-// #include "KCameraManager.h"
-class KCameraManager;
-struct Frame;
 namespace KDrone
 {
 constexpr const char *kCameraTaskTag = "KCameraTask";
@@ -22,9 +17,10 @@ class KCameraTask final
     KCameraTask &operator=(const KCameraTask &) = delete;
     KCameraTask &operator=(KCameraTask &&) = delete;
 
-    static esp_err_t start();
+    static esp_err_t start(const FrameQueues &queues);
     void requestStop() noexcept;
     bool checkIsRunning() const noexcept;
+    bool checkIsStarted() const noexcept;
     static KCameraTask &getInstance()
     {
         static KCameraTask task;
@@ -35,10 +31,12 @@ class KCameraTask final
     static void taskEntry(void *arg);
     void run();
     void initConfig(const camera_config_t &config);
-    void processFrame(Frame &frame) noexcept;
+    // 성공하면 Queue로 소유권을 전달하고 로컬 Frame을 비웁니다.
+    bool processFrame(Frame &frame) noexcept;
 
   private:
-    camera_config_t cameraConfig;
+    camera_config_t cameraConfig{};
+    FrameQueues frameQueues{};
     std::atomic<bool> isStarted{false};
     std::atomic<bool> isRunning{false};
     std::atomic<bool> isStopRequested{false};

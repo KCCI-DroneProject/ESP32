@@ -6,7 +6,6 @@ using namespace KDrone;
 
 KCameraManager::~KCameraManager() noexcept
 {
-    releaseFrame();
     const esp_err_t err = deinitialize();
     if (err != ESP_OK)
     {
@@ -40,7 +39,7 @@ esp_err_t KCameraManager::initialize(const camera_config_t &config)
     this->config = config;
     isInitialized = true;
     nextFrameId = 0;
-    currentFrame = nullptr;
+    acquiredFrames = {};
     return ESP_OK;
 }
 
@@ -50,21 +49,24 @@ esp_err_t KCameraManager::deinitialize()
     {
         return ESP_OK;
     }
-    if (currentFrame != nullptr)
+    if (hasAcquiredFrame())
     {
         return ESP_ERR_INVALID_STATE;
     }
     const esp_err_t err = esp_camera_deinit();
-    isInitialized = false;
-    config = {};
-    nextFrameId = 0;
+    if (err == ESP_OK)
+    {
+        isInitialized = false;
+        config = {};
+        nextFrameId = 0;
+    }
     return err;
 }
 
 esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
 {
     outFrame = {};
-    if (!isInitialized || currentFrame != nullptr)
+    if (!canAcquireFrame())
     {
         return ESP_ERR_INVALID_STATE;
     }
@@ -82,26 +84,67 @@ esp_err_t KCameraManager::acquireFrame(Frame &outFrame)
         ESP_LOGW(TAG, "Invalid Frame: %s", esp_err_to_name(err));
         return err;
     }
-    currentFrame = frame;
     outFrame.data = frame->buf;
     outFrame.metadata = createMetadata(*frame, nextFrameId, acquiredAtUs);
+    outFrame.bufferHandle = frame;
+    for (auto &slot : acquiredFrames)
+    {
+        if (slot.buffer == nullptr)
+        {
+            slot.buffer = frame;
+            slot.frameId = nextFrameId;
+            break;
+        }
+    }
     ++nextFrameId;
     return ESP_OK;
 }
 
-void KCameraManager::releaseFrame() noexcept
+esp_err_t KCameraManager::releaseFrame(Frame &frame) noexcept
 {
-    if (currentFrame == nullptr)
+    for (auto &slot : acquiredFrames)
     {
-        return;
+        if (slot.buffer != nullptr && slot.buffer == frame.bufferHandle && slot.frameId == frame.metadata.frameId)
+        {
+            esp_camera_fb_return(slot.buffer);
+            slot = {};
+            frame = {};
+            return ESP_OK;
+        }
     }
-    esp_camera_fb_return(currentFrame);
-    currentFrame = nullptr;
+    return ESP_ERR_INVALID_ARG;
 }
 
 bool KCameraManager::checkIsInitialized() const noexcept { return isInitialized; }
 
-bool KCameraManager::hasAcquiredFrame() const noexcept { return currentFrame != nullptr; }
+bool KCameraManager::hasAcquiredFrame() const noexcept
+{
+    for (const auto &slot : acquiredFrames)
+    {
+        if (slot.buffer != nullptr)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool KCameraManager::canAcquireFrame() const noexcept
+{
+    if (!isInitialized)
+    {
+        return false;
+    }
+    std::size_t count = 0;
+    for (const auto &slot : acquiredFrames)
+    {
+        if (slot.buffer != nullptr)
+        {
+            ++count;
+        }
+    }
+    return count < config.fb_count;
+}
 
 esp_err_t KCameraManager::validateConfig(const camera_config_t &config) const
 {
@@ -114,7 +157,8 @@ esp_err_t KCameraManager::validateConfig(const camera_config_t &config) const
     {
         return ESP_ERR_INVALID_ARG;
     }
-    if (config.jpeg_quality < 0 || config.jpeg_quality > 63 || config.fb_count == 0 || config.xclk_freq_hz <= 0)
+    if (config.jpeg_quality < 0 || config.jpeg_quality > 63 || config.fb_count == 0 ||
+        config.fb_count > kCameraFrameBufferCount || config.xclk_freq_hz <= 0)
     {
         return ESP_ERR_INVALID_ARG;
     }

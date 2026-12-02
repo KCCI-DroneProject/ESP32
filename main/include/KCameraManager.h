@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -19,14 +20,17 @@ struct FrameMetadata
 
 struct Frame
 {
-    // releaseFrame() 또는 Manager 소멸 이후에는 data를 사용할 수 없습니다.
+    // releaseFrame(frame) 이후에는 data와 bufferHandle을 사용할 수 없습니다.
     const std::uint8_t *data = nullptr;
     FrameMetadata metadata{};
+    // Network Task는 이 핸들을 수정하거나 드라이버에 직접 반환하지 않습니다.
+    camera_fb_t *bufferHandle = nullptr;
 };
 
 namespace KDrone
 {
 constexpr const char *TAG = "KCameraManager";
+constexpr std::size_t kCameraFrameBufferCount = 2;
 
 class KCameraManager final
 {
@@ -40,9 +44,10 @@ class KCameraManager final
     esp_err_t initialize(const camera_config_t &config);
     esp_err_t deinitialize();
     esp_err_t acquireFrame(Frame &outFrame);
-    void releaseFrame() noexcept;
+    esp_err_t releaseFrame(Frame &frame) noexcept;
     bool checkIsInitialized() const noexcept;
     bool hasAcquiredFrame() const noexcept;
+    bool canAcquireFrame() const noexcept;
     static KCameraManager &getInstance() noexcept
     {
         static KCameraManager manager;
@@ -57,7 +62,12 @@ class KCameraManager final
   private:
     bool isInitialized = false;
     camera_config_t config{};
-    camera_fb_t *currentFrame = nullptr;
+    struct AcquiredFrame
+    {
+        camera_fb_t *buffer = nullptr;
+        std::uint32_t frameId = 0;
+    };
+    std::array<AcquiredFrame, kCameraFrameBufferCount> acquiredFrames{};
     std::uint32_t nextFrameId = 0;
 };
 
