@@ -31,18 +31,31 @@ class KNetworkTask final
         static KNetworkTask networkTask;
         return networkTask;
     }
-    static void start();
+    static esp_err_t start();
+    bool isWIFIConnected() const noexcept;
 
   private:
     void end() noexcept;
-    esp_err_t setWIFIConfig(wifi_init_config_t &) noexcept;
-    esp_err_t initWIFI(wifi_init_config_t &WIFIConfig);
-    esp_err_t deinitWIFI();
-    esp_err_t connectWIFI(const char *ip, const char *password);
-    esp_err_t disconnectWIFI();
-    bool isWIFIConnected();
+    esp_err_t setInitWIFIConfig() noexcept;
+    esp_err_t setWIFIConfig(const char[], const char[]) noexcept;
+    esp_err_t initWIFI() noexcept;
+    esp_err_t deinitWIFI() noexcept;
+    esp_err_t connectWIFI() noexcept;
+    esp_err_t disconnectWIFI() noexcept;
+    static void wifiEvnetHandler(void *arg, esp_event_base_t eventBase, std::int32_t eventId, void *eventData) noexcept;
 
   private:
-    wifi_init_config_t WIFIConfig;
+    wifi_init_config_t InitWIFIConfig{};
+    wifi_config_t wifiConfig{};
+    esp_netif_t *wifiNetif{nullptr};
+    esp_event_handler_instance_t wifiConnectedEventHandler{nullptr};
+    esp_event_handler_instance_t wifiDisconnectedEventHandler{nullptr};
+    std::atomic<bool> wifiInitialized{false};
+    std::atomic<bool> wifiStarted{false};
+
+    // AP 연결 여부이며, IP 주소 획득 여부는 포함하지 않습니다.
+    std::atomic<bool> wifiConnected{false};
+    // 의도적인 해제 요청 후, 해제 이벤트 처리가 끝날 때까지 true입니다.
+    std::atomic<bool> wifiDisconnectRequested{false};
 };
 } // namespace KDrone

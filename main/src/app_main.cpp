@@ -1,9 +1,9 @@
 #include "KCameraTask.h"
-
+#include "KNetworkTask.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
 
-namespace
+namespace KDrone
 {
 void initializeTokayPower()
 {
@@ -20,11 +20,11 @@ void initializeTokayPower()
     ESP_ERROR_CHECK(gpio_set_level(powerEnablePin, 1));
     ESP_ERROR_CHECK(gpio_config(&config));
 }
-} // namespace
+} // namespace KDrone
 
 extern "C" void app_main(void)
 {
-    initializeTokayPower();
-
-    ESP_ERROR_CHECK(KDrone::KCameraTask::start());
+    KDrone::initializeTokayPower();
+    KDrone::KNetworkTask::start();
+    //   ESP_ERROR_CHECK(KDrone::KCameraTask::start());
 }
